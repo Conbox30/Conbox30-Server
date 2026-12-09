@@ -9,8 +9,12 @@
     <style>
         body {
             font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-            background-color: #111;
+            background-color: #000;
             color: white;
+            background-image: url(background.jpg);
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
         }
         header {
             background-color: #222;
@@ -37,10 +41,12 @@
             flex-wrap: wrap;
         }
         .card {
-            background-color: #222;
+            background-color: rgba(18, 18, 18, 0.65);
+            backdrop-filter: blur(12px);
             color: white;
             height: 200px;
             width: 300px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
             border-radius: 24px;
             display: flex;
             flex-direction: column;
@@ -93,14 +99,10 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            gap: 10px;
-            border: 2px solid #ea580e;
-            border-radius: 24px;
-            width: 460px;
-            height: 55px;
+            gap: 30px;
         }
         .menu a:hover{
-            background-color: #333;
+            background-color: #111;
             height: 55px;
             border-radius: 8px;
         }
@@ -130,26 +132,31 @@
         .btnshutdown:active{
             transform: scale(0.98);
         }
+        footer{
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: rgba(17, 17, 17, 0.65);
+            backdrop-filter: blur(14px);
+            border-top: 2px solid rgba(255, 255, 255, 0.1);
+            height: 75px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
     </style>
 </head>
 <body>
-    <header>
-        <h1>nas3 System:</h1>
-        <div class="menu">
-            <a onclick="Goto('dashboard')" style="display: flex; justify-content: center; align-items: center; gap: 2px;"><span class="material-symbols-outlined" style="color: #ea580e;">home</span>Dashboard</a>
-            <a onclick="Goto('monitor')" style="display: flex; justify-content: center; align-items: center; gap: 2px;"><span class="material-symbols-outlined">monitor_heart</span> System Monitor</a>
-            <a onclick="Goto('shutdown')" style="display: flex; justify-content: center; align-items: center; gap: 2px;"><span class="material-symbols-outlined" style="color: #ea580e;">power_settings_new</span> Power</a>
-            <button class="loginout" id="loginout" style="display: flex; justify-content: center; align-items: center; gap: 2px;"><span class="material-symbols-outlined">logout</span> Logout</button>
-        </div> 
-    </header>
     
-    <div style="margin-top: 120px;"></div>
+    <div style="margin-top: 200px;"></div>
     <div class="main">
         <div class="main" id="dashboard">
             <div class="card">
                 <h1>RAM:</h1>
-                <div style="color: #ea580c;" id="free"></div>
+                <p style="color: #ea580c;" id="free"></p>
                 <p id="ram-last" style="color: #ea580c; margin-top: 5px;"></p>
+                <p style="color: #ea580c;">RAM Used: 4 GB</p>
             </div>
 
             <div class="card">
@@ -185,22 +192,71 @@
                 <h1>SMB Status:</h1>
                 <h2 id="status" style="color: #ea580c;">SMB Status: running🟢</h2>
             </div>
+
+            <div class="card">
+                <h1>Restart Services:</h1>
+                <div>
+                    <button onclick="alert('SMB has Restart (Demo Mode)')">SMB</button>
+                    <button onclick="alert('SSH has Restart (Demo Mode)')">SSH</button>
+                </div>
+            </div>
         </div>
 
-        <div class="card" style="display: none;" id="shutdown">
-            <h1>Shutdown or Reboot?</h1>
-            <div>
-                <button onclick="alert('Reboot! Demo version')">Reboot</button>
+        <div class="main"  style="display: none;" id="shutdown">
+            <div class="card">
+                <h1>Reboot?</h1>
+                <button onclick="alert('Reboot! Demo version')">Reboot</button> 
+            </div>   
+
+            <div class="card">
+                <h1>Shutdown?</h1>
                 <button onclick="alert('Shutdown! Demo version')" class="btnshutdown">Shutdown</button>
+            </div>
+
+            <div class="card">
+                <h1>Live log.txt:</h1>
+                <pre id="logs" style="color: #ea580c; max-height: 110px; overflow-y: auto; text-align: left; font-size: 11px; width: 100%; margin: 0;"></pre>
             </div>
         </div>
     </div>
 
+    <footer>
+        <div class="menu">
+            <a onclick="Goto('dashboard')" style="display: flex; justify-content: center; align-items: center; gap: 2px;"><span class="material-symbols-outlined" style="color: #ea580e;">home</span> Home</a>
+            <a onclick="Goto('monitor')" style="display: flex; justify-content: center; align-items: center; gap: 2px;"><span class="material-symbols-outlined">monitor_heart</span> Services Monitor</a>
+            <a onclick="Goto('shutdown')" style="display: flex; justify-content: center; align-items: center; gap: 2px;"><span class="material-symbols-outlined">admin_panel_settings</span> Admin Panel</a>
+            <button class="loginout" id="loginout" style="display: flex; justify-content: center; align-items: center; gap: 2px;"><span class="material-symbols-outlined">logout</span> Logout</button>
+        </div>
+    </footer>
+
+    <!--br because you can see the last card better on your phone.-->
+    <br><br><br><br>
+
     <script>
+        const demoLogs = [
+            '[2026-12-09T08:15:02.110Z] successful login from IP: 192.168.1.50',
+            '[2026-12-09T08:16:14.420Z] incorrect login from IP: 192.168.1.99, Username: aadmin, Password: admin12345',
+            '[2026-12-09T08:18:09.885Z] incorrect login from IP: 192.168.1.99, Username: ADMIN, Password: ad,oin1234',
+            '[2026-12-09T08:22:41.004Z] successful login from IP: 192.168.1.51',
+            '[2026-12-09T09:05:19.312Z] successful login from IP: 192.168.1.20',
+            '[2026-12-09T09:40:55.640Z] successful login from IP: 192.168.1.100'
+        ];
+
+        function appendDemoLog(message = null, lines = 100) {
+            const logBox = document.getElementById('logs');
+            if (message) {
+                demoLogs.push(`[${new Date().toISOString()}] ${message}`);
+            }
+            if (!logBox) return;
+
+            logBox.textContent = demoLogs.slice(-lines).join('\n');
+            logBox.scrollTop = logBox.scrollHeight;
+        }
+
         function datafromos(){
             //RAM
-            document.getElementById('free').innerText = 'Free RAM: 8 GB, Total RAM: 12 GB';
-            document.getElementById('ram-last').innerText = `Ram Used: 4 GB`;
+            document.getElementById('free').innerText = 'Free RAM: 8 GB';
+            document.getElementById('ram-last').innerText = `Total RAM: 4 GB`;
 
             //CPU
             const last = Math.round(Math.random() * 80)
@@ -238,8 +294,9 @@
             //Disk:
             document.getElementById('disk').innerText = `50G / 500GB (10%)`;
         }
+        appendDemoLog();
         datafromos();
-        setInterval(datafromos,2000)
+        setInterval(datafromos,1000)
         //Function show divs
         function Goto(divids){
             document.getElementById('monitor').style.display = 'none';
