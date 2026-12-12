@@ -1,24 +1,20 @@
-# Conbox30-Server Setup:
+# Conbox30-Server Setup
 
-This is my learning with Nginx (Update: Dez. 2026).
+This  is my learning with my Server (Updated: Dec 2026).
 
-## Server info:
+## Server Info
+OS: Ubuntu 26 Server   
+Services: Nginx, Samba, dnscrypt-proxy, Own Dashboard
 
-OS: Ubuntu 26 Server
-Nginx as proxy,
-Node as webserver,
-expressjs as Framework,
-express-session for a secure login system,
-PM2 for autostart,
-System monitoring: is my own Dashboard
+This Setup is for people who want self-hosted services and a private NAS they can configure and host themselves, instead of paying monthly to companies like Google, Apple, or Microsoft.
 
-## Dashboard  Demo:
+## Dashboard Demo
 ```bash
 https://conbox30.github.io/Conbox30-Server/
 ```
 
 If you have questions, write in Issues
-
+  
 To generate a self-signed SSL certificate for HTTPS:
 ```bash
 sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/nginx-selfsigned.key -out /etc/ssl/certs/nginx-selfsigned.crt
