@@ -10,7 +10,7 @@ This Setup is for people who want self-hosted services and a private NAS they ca
 
 ## Dashboard Demo
 ```bash
-https://conbox30.github.io/Conbox30-Server/
+https://conbox30.github.io/
 ```
 
 If you have questions, write in Issues
