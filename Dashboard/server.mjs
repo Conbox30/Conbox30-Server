@@ -5,6 +5,7 @@ import os from 'os';
 import path from 'path';
 import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
+import { Resolver } from 'node:dns/promises';
 
 const app = express();
 app.set('trust proxy', true);
@@ -14,6 +15,8 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static('login'))
 
+//Check if https or http
+const isHttps = process.env.COOKIE_SECURE == 'true';
 //Session Settings
 app.use(session({
     secret: 'yoursecurekey',
@@ -21,9 +24,39 @@ app.use(session({
     saveUninitialized: false,
     cookie: {
         maxAge: 30 * 60 * 1000,
-        httpOnly: true
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: isHttps,
     } 
 }));
+//Login Rate Limit 5 wrong logins on 15 min
+const loginAttempts = new Map();
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_ATTEMPTS = 5;
+
+function checkLoginRateLimit(req, res, next) {
+    const ip = req.ip || 'unknown';
+    const now = Date.now();
+    const entry = loginAttempts.get(ip);
+
+    if (entry && now - entry.firstAttempt < WINDOW_MS && entry.count >= MAX_ATTEMPTS) {
+        const waitSec = Math.ceil((WINDOW_MS - (now - entry.firstAttempt)) / 1000);
+        return res.status(429).send(`Too many login attempts; please try again later: ${waitSec} `);
+    }
+    next();
+}
+function recordFailedLogin(ip) {
+    const now = Date.now();
+    const entry = loginAttempts.get(ip);
+    if (!entry || now - entry.firstAttempt >= WINDOW_MS) {
+        loginAttempts.set(ip, { count: 1, firstAttempt: now });
+    } else {
+        entry.count += 1;
+    }
+}
+function clearLoginAttempts(ip) {
+    loginAttempts.delete(ip);
+}
 
 app.use('/api/', (req, res, next) => {
     if(!req.session.authenticated) {
@@ -31,7 +64,6 @@ app.use('/api/', (req, res, next) => {
     }
     next();
 })
-
 app.get('/api/admin/logs',  async (req,res) => {
     try {
         const logPath = path.join(process.cwd(), 'log.txt');
@@ -55,7 +87,7 @@ app.get('/', (req, res) => {
 });
 app.get('/dashboard.html', (req, res)=>{
     res.redirect('/dashboard')
-})
+});
 app.get('/dashboard', (req, res)=>{
     if(!req.session.authenticated){
         return res.redirect('/index.html');
@@ -66,17 +98,19 @@ app.get('/dashboard', (req, res)=>{
     res.setHeader('Expires', '0');
 
     res.sendFile(path.resolve('dashboard.html'));  
-})
+});
+
 //login
 app.post('/dashboard', (req,res)=>{
     let username = req.body.name;
     let pw = req.body.password;
 
     //pw and name
-    const ADMIN_USER = process.env.ADMIN_USER || 'yourusername';
-    const ADMIN_PASS = process.env.ADMIN_PASS || 'yourpassword';
+    const ADMIN_USER = process.env.ADMIN_USER || 'yoursecureusername';
+    const ADMIN_PASS = process.env.ADMIN_PASS || 'yoursecurepassword';
 
     if(username === ADMIN_USER  && pw === ADMIN_PASS ){
+        clearLoginAttempts(req.ip);
         req.session.authenticated = true;
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         
@@ -85,10 +119,13 @@ app.post('/dashboard', (req,res)=>{
             if (err) console.error('Error been write Error:', err);
         });
 
+        app.use(express.static('dashboard'));
         return res.redirect('/dashboard');
     }
+
     else{
-        const logMessage = `[${new Date().toISOString()}] incorrect login from IP: ${req.ip}, Username: ${req.body.name}, Password: ${req.body.password} \n`;
+        recordFailedLogin(req.ip);
+        const logMessage = `[${new Date().toISOString()}] incorrect login from IP: ${req.ip} \n`;
         fs.appendFile('log.txt', logMessage, (err) => {
             if (err) console.error('Error been write Error:', err);
         });
@@ -150,6 +187,14 @@ app.post('/api/system-info', async (req, res) => {
     }catch(e){
         smbstatus = 'stopped🔴';
     }
+    //DNScrypt Status:
+    let dnscryptInfo = 'stopped🔴';
+    try {
+        const dnsCheck = execSync('systemctl is-active dnscrypt-proxy').toString().trim();
+        if(dnsCheck === 'active') dnscryptInfo = 'running🟢';
+    } catch (e) {
+        dnscryptInfo = 'stopped🔴'
+    }
 
     res.json({
         cpuPercent: os.loadavg()[0].toFixed(2),
@@ -167,11 +212,12 @@ app.post('/api/system-info', async (req, res) => {
         services: {
             ssh: sshstatus,
             smb: smbstatus,
+            dns: dnscryptInfo,
         },
     });
 }); 
 //Restart Services
-const allowServices = ['ssh', 'smbd'];
+const allowServices = ['ssh', 'smbd', 'dnscrypt-proxy'];
 app.post('/api/restartservices', (req, res) => {
     const {service} = req.body;
     if(!allowServices.includes(service)){
@@ -184,6 +230,37 @@ app.post('/api/restartservices', (req, res) => {
         }
         res.json({message: `${service} has restart!`})
     });
+});
+//Tab health backend
+app.get('/api/health', async (req,res) =>{
+
+    // Failed systemd units
+    let failedUnits = [];
+    try {
+        const out = execSync('systemctl --failed --no-legend --plain').toString().trim();
+        if (out) {
+            failedUnits = out.split('\n').map(line => line.trim().split(/\s+/)[0]);
+        }
+    } catch {
+        failedUnits = ['check-failed'];
+    }
+
+    // DNScrypt test
+    let dnscryptOk = false;
+    try {
+        const resolver = new Resolver({ timeout: 2000, tries: 1 });
+        resolver.setServers([process.env.DNSCRYPT_SERVER || '127.0.0.1']);
+        await resolver.resolve4('google.com');
+        dnscryptOk = true;
+    } catch {
+        dnscryptOk = false;
+    }
+
+    res.json({
+        ok: failedUnits.length === 0 && dnscryptOk,
+        failedUnits,
+        dnscryptResolving: dnscryptOk
+    }); 
 });
 //button reboot
 app.post('/api/reboot', (req, res) => {
@@ -211,5 +288,18 @@ app.post('/api/shutdown', (req, res) => {
 });
 //server start
 app.listen(port, '127.0.0.1', () => {
-    console.log('Dashboard was running!');
+    console.log('############################');
+    console.log('############################');
+    console.log('############################');
+    console.log('## Dashboard was running! ##');
+    console.log('####### Version 3.1 ########');
+    console.log('############################');
+    console.log('############################');
+    console.log('############################');
+
+    //write when get started in the log.txt
+    const logMessage = `[${new Date().toISOString()}] Dashboard get start.... \n`;
+    fs.appendFile('log.txt', logMessage, (err) => {
+        if (err) console.error('Error been write Error:', err);
+    });
 });
