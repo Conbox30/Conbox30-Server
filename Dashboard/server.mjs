@@ -1,4 +1,5 @@
-import { exec, execSync } from 'child_process';
+import { exec, execSync } from 'node:child_process';
+import dotenv from 'dotenv';
 import express from 'express';
 import session from 'express-session';
 import os from 'os';
@@ -7,27 +8,36 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import { Resolver } from 'node:dns/promises';
 
+dotenv.config({path: 'settings.env'})
 const app = express();
 app.set('trust proxy', true);
 const port = 3000;
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static('login'))
+app.use(express.static('login'));
+app.use(express.static('dashboard'))
 
-//Check if https or http
-const isHttps = process.env.COOKIE_SECURE == 'true';
+const cookieSecure = String(process.env.COOKIE_SECURE || '').trim().toLowerCase() === 'true';
 //Session Settings
+const ADMIN_USER = process.env.ADMIN_USER;
+const ADMIN_PASS = process.env.ADMIN_PASS;
+const SESSION_SECRET = process.env.SESSION_SECRET;
+if(!SESSION_SECRET || !ADMIN_USER || !ADMIN_PASS){
+    console.error('Missing SESSION_SECRET in enviroment!');
+    process.exit(1);
+};
+const sessionCookieConfig = {
+    maxAge: 30 * 60 * 1000,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: cookieSecure
+}
 app.use(session({
-    secret: 'yoursecurekey',
+    secret: SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
-    cookie: {
-        maxAge: 30 * 60 * 1000,
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: isHttps,
-    } 
+    cookie: sessionCookieConfig
 }));
 //Login Rate Limit 5 wrong logins on 15 min
 const loginAttempts = new Map();
@@ -57,14 +67,19 @@ function recordFailedLogin(ip) {
 function clearLoginAttempts(ip) {
     loginAttempts.delete(ip);
 }
-
 app.use('/api/', (req, res, next) => {
     if(!req.session.authenticated) {
         return res.status(403).json({error: 'Unauthorized'});
     }
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+        if (req.get('X-Requested-With') !== 'XMLHttpRequest') {
+            return res.status(403).json({ error: 'Missing CSRF header' });
+        }
+    }
     next();
 })
 app.get('/api/admin/logs',  async (req,res) => {
+
     try {
         const logPath = path.join(process.cwd(), 'log.txt');
         const limit = Math.min(Math.max(Number(req.query.lines) || 100, 1), 500);
@@ -101,13 +116,9 @@ app.get('/dashboard', (req, res)=>{
 });
 
 //login
-app.post('/dashboard', (req,res)=>{
+app.post('/dashboard', checkLoginRateLimit, (req,res)=>{
     let username = req.body.name;
     let pw = req.body.password;
-
-    //pw and name
-    const ADMIN_USER = process.env.ADMIN_USER || 'yoursecureusername';
-    const ADMIN_PASS = process.env.ADMIN_PASS || 'yoursecurepassword';
 
     if(username === ADMIN_USER  && pw === ADMIN_PASS ){
         clearLoginAttempts(req.ip);
@@ -118,8 +129,6 @@ app.post('/dashboard', (req,res)=>{
         fs.appendFile('log.txt', logMessage, (err) => {
             if (err) console.error('Error been write Error:', err);
         });
-
-        app.use(express.static('dashboard'));
         return res.redirect('/dashboard');
     }
 
@@ -139,7 +148,7 @@ app.post('/logout', (req,res)=>{
         if(err){
             console.error('Logout error:', err)
         };
-        res.clearCookie('connect.sid');
+        res.clearCookie('connect.sid', sessionCookieConfig);
         return res.redirect('/');
     });
 });
@@ -171,8 +180,8 @@ app.post('/api/system-info', async (req, res) => {
     }
 
     //Check Services: SSH, SMB, ...
-    let sshstatus = 'stopped';
-    let smbstatus = 'stopped';
+    let sshstatus = 'stopped🔴';
+    let smbstatus = 'stopped🔴';
     //check ssh:
     try{
         const sshCheck = execSync('systemctl is-active ssh').toString().trim();
@@ -186,6 +195,19 @@ app.post('/api/system-info', async (req, res) => {
         if(smbCheck === 'active') smbstatus = 'running🟢';
     }catch(e){
         smbstatus = 'stopped🔴';
+    }
+    //Check my website on port 80/443:
+    let websitecheck = 'Offline🔴';
+    try {
+        const ressite = await fetch('http://127.0.0.1:5001',{
+            method: 'GET',
+            signal: AbortSignal.timeout(2000)
+        });
+        if(ressite.ok || ressite.status < 500) {
+            websitecheck = 'Online🟢';
+        }
+    } catch (e) {
+        websitecheck = 'Offline🔴';
     }
     //DNScrypt Status:
     let dnscryptInfo = 'stopped🔴';
@@ -212,6 +234,7 @@ app.post('/api/system-info', async (req, res) => {
         services: {
             ssh: sshstatus,
             smb: smbstatus,
+            web: websitecheck,
             dns: dnscryptInfo,
         },
     });
@@ -231,7 +254,7 @@ app.post('/api/restartservices', (req, res) => {
         res.json({message: `${service} has restart!`})
     });
 });
-//Tab health backend
+//health backend
 app.get('/api/health', async (req,res) =>{
 
     // Failed systemd units
@@ -292,7 +315,7 @@ app.listen(port, '127.0.0.1', () => {
     console.log('############################');
     console.log('############################');
     console.log('## Dashboard was running! ##');
-    console.log('####### Version 3.1 ########');
+    console.log('####### Version 3.2 ########');
     console.log('############################');
     console.log('############################');
     console.log('############################');

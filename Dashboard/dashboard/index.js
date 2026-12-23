@@ -1,3 +1,12 @@
+const apiHeaders = {
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
+};
+
+function setText(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+}
         async function loadHealth() {
             try {
                 const res = await fetch('/api/health');
@@ -12,7 +21,7 @@
             try {
                 const sendInquiry = await fetch('/api/restartservices',{
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
+                    headers: apiHeaders,
                     body: JSON.stringify({service: serviceName})
                 });
                 const data = await sendInquiry.json();
@@ -39,7 +48,7 @@
             try {
                 const response = await fetch('/api/reboot', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'}
+                    headers: apiHeaders
                 });
                 const data = await response.json();
                 alert(data.message);
@@ -56,7 +65,7 @@
             try {
                 const response = await fetch('/api/shutdown', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'}
+                    headers: apiHeaders
                 });
                 const data = await response.json();
                 alert(data.message);
@@ -69,7 +78,8 @@
         async function datafromOS() {
             try {
                 let datafromfetch = await fetch('/api/system-info', {
-                    method: 'POST'
+                    method: 'POST',
+                    headers: apiHeaders
                 });
                 const data = await datafromfetch.json();
 
@@ -144,4 +154,5 @@
         }
         loadHealth();
         datafromOS();
-        setInterval(datafromOS, 1000);
+        setInterval(loadHealth,15000);
+        setInterval(datafromOS, 2000);
