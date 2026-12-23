@@ -4,7 +4,8 @@ This  is my learning with my Server (Updated: Dec 2026).
 
 ## Server Info
 OS: Ubuntu 26 Server   
-Services: Nginx, Samba, dnscrypt-proxy, Own Dashboard
+Services: Nginx, Samba, dnscrypt-proxy, Own Dashboard.  
+And now it has a settings.env file to simpler add username, pw, like so thinks
 
 This Setup is for people who want self-hosted services and a private NAS they can configure and host themselves, instead of paying monthly to companies like Google, Apple, or Microsoft.
 
