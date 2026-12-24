@@ -2,6 +2,14 @@
 
 This  is my learning with my Server (Updated: Dec 2026).
 
+Server ASCII:    
+Client:    
+|--> Samba (IP-restricted) --> private / guest folders   
+|--> Nginx (443, 5001, IP allowlist) --> Main page / Dashboard (3000) 
+
+Server:   
+|--> DNSCrypt --> Encrypted DNS    
+
 ## Server Info
 OS: Ubuntu 26 Server   
 Services: Nginx, Samba, dnscrypt-proxy, Own Dashboard.  
