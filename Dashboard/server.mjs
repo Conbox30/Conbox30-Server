@@ -7,6 +7,7 @@ import path from 'path';
 import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import { Resolver } from 'node:dns/promises';
+import https from 'node:https';
 
 dotenv.config({path: 'settings.env'})
 const app = express();
@@ -18,7 +19,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.static('login'));
 app.use(express.static('dashboard'))
 
-const cookieSecure = String(process.env.COOKIE_SECURE || '').trim().toLowerCase() === 'true';
+const cookieSecure = String(process.env.COOKIE_SECURE).trim().toLowerCase() === 'true';
 //Session Settings
 const ADMIN_USER = process.env.ADMIN_USER;
 const ADMIN_PASS = process.env.ADMIN_PASS;
@@ -198,16 +199,41 @@ app.post('/api/system-info', async (req, res) => {
     }
     //Check my website on port 80/443:
     let websitecheck = 'Offline🔴';
+<<<<<<< HEAD
     try {
         const ressite = await fetch('http://127.0.0.1:80',{
             method: 'GET',
             signal: AbortSignal.timeout(2000)
+=======
+    function checkMainSite(timeoutMs = 2000) {
+        return new Promise((resolve) => {
+            const req = https.request(
+            {
+                hostname: '127.0.0.1',
+                port: 443,
+                path: '/',
+                method: 'GET',
+                rejectUnauthorized: false, 
+                timeout: timeoutMs,
+            },
+            (res) => {
+                res.resume();
+                const code = res.statusCode ?? 0;
+                resolve(code >= 200 && code < 400);
+            }
+            );
+
+            req.on('timeout', () => {
+                req.destroy();
+                resolve(false);
+            });
+            req.on('error', () => resolve(false));
+            req.end();
+>>>>>>> 68d98c2 (Fix function check my Website on port 443)
         });
-        if(ressite.ok || ressite.status < 500) {
-            websitecheck = 'Online🟢';
-        }
-    } catch (e) {
-        websitecheck = 'Offline🔴';
+    }
+    if (await checkMainSite(2000)) {
+        websitecheck = 'Online🟢';
     }
     //DNScrypt Status:
     let dnscryptInfo = 'stopped🔴';
@@ -272,7 +298,7 @@ app.get('/api/health', async (req,res) =>{
     let dnscryptOk = false;
     try {
         const resolver = new Resolver({ timeout: 2000, tries: 1 });
-        resolver.setServers([process.env.DNSCRYPT_SERVER || '127.0.0.1']);
+        resolver.setServers([process.env.DNSCRYPT_SERVER]);
         await resolver.resolve4('google.com');
         dnscryptOk = true;
     } catch {
