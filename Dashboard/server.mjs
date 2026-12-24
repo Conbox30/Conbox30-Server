@@ -198,13 +198,7 @@ app.post('/api/system-info', async (req, res) => {
         smbstatus = 'stopped🔴';
     }
     //Check my website on port 80/443:
-    let websitecheck = 'Offline🔴';
-<<<<<<< HEAD
-    try {
-        const ressite = await fetch('http://127.0.0.1:80',{
-            method: 'GET',
-            signal: AbortSignal.timeout(2000)
-=======
+    let websitecheck = 'Offline🔴'
     function checkMainSite(timeoutMs = 2000) {
         return new Promise((resolve) => {
             const req = https.request(
@@ -229,7 +223,6 @@ app.post('/api/system-info', async (req, res) => {
             });
             req.on('error', () => resolve(false));
             req.end();
->>>>>>> 68d98c2 (Fix function check my Website on port 443)
         });
     }
     if (await checkMainSite(2000)) {
